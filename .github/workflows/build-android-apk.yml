@@ -1,8 +1,6 @@
-name: Build REAL DHAKA CITY Android APK
+name: Build Legacy Capacitor WebView APK (Manual Only)
 
 on:
-  push:
-    branches: [ main, master ]
   workflow_dispatch:
 
 permissions:

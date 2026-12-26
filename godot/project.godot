@@ -1,0 +1,38 @@
+; Engine configuration file.
+; REAL DHAKA CITY — Native 3D Open-World Android Game (Godot 4.3)
+; Package Name: com.realdhakacity.game
+
+config_version=5
+
+[application]
+
+config/name="REAL DHAKA CITY"
+config/description="Playable 3D Open-World Dhaka City game built natively in Godot 4.3 (Vulkan Mobile / GLES3)."
+run/main_scene="res://scenes/Main.tscn"
+config/features=PackedStringArray("4.3", "Mobile")
+config/icon="res://icon.svg"
+
+[display]
+
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/size/resizable=true
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+window/handheld/orientation=4
+
+[input_devices]
+
+pointing/emulate_mouse_from_touch=true
+pointing/emulate_touch_from_mouse=false
+
+[rendering]
+
+renderer/rendering_method="mobile"
+renderer/rendering_method.mobile="mobile"
+textures/vram_compression/import_etc2_astc=true
+lights_and_shadows/directional_shadow/size=1024
+lights_and_shadows/directional_shadow/size.mobile=1024
+environment/defaults/default_clear_color=Color(0.55, 0.72, 0.85, 1)
+anti_aliasing/quality/msaa_3d=0
+anti_aliasing/quality/msaa_3d.mobile=0
