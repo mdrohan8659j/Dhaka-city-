@@ -1,0 +1,79 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated player profile isolated strictly to the account owner.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "maxLength": 80 },
+        "email": { "type": "string", "maxLength": 120 },
+        "selectedCharacter": { "type": "string", "enum": ["arafat", "rafi"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "email", "selectedCharacter", "createdAt", "updatedAt"]
+    },
+    "GameSave": {
+      "title": "GameSave",
+      "description": "Compact cloud-synced game progress save for Real Dhaka City.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "version": { "type": "integer" },
+        "selectedCharacter": { "type": "string", "enum": ["arafat", "rafi"] },
+        "selectedVehicle": {
+          "type": "string",
+          "enum": ["sedan", "cng", "bus", "rickshaw", "motorbike", "police", "ambulance", "truck", "taxi"]
+        },
+        "posX": { "type": "number" },
+        "posY": { "type": "number" },
+        "posZ": { "type": "number" },
+        "rotationY": { "type": "number" },
+        "health": { "type": "integer" },
+        "stamina": { "type": "integer" },
+        "money": { "type": "integer" },
+        "activeMissionIndex": { "type": "integer" },
+        "completedMissions": { "type": "array", "description": "Up to 20 completed mission IDs" },
+        "visitedDistricts": { "type": "array", "description": "Up to 32 visited district IDs" },
+        "gameTimeHours": { "type": "number" },
+        "weather": {
+          "type": "string",
+          "enum": ["sunny", "cloudy", "light_rain", "heavy_rain", "thunderstorm", "fog"]
+        },
+        "cinematicCompleted": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "version",
+        "selectedCharacter",
+        "selectedVehicle",
+        "posX",
+        "posY",
+        "posZ",
+        "rotationY",
+        "health",
+        "stamina",
+        "money",
+        "activeMissionIndex",
+        "completedMissions",
+        "visitedDistricts",
+        "gameTimeHours",
+        "weather",
+        "cinematicCompleted",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-only player profile containing PII (email) strictly restricted to the owning UID."
+    },
+    "/users/{userId}/saves/{saveId}": {
+      "schema": { "$ref": "#/entities/GameSave" },
+      "description": "Owner-only cloud save snapshots synced automatically with offline localStorage fallback."
+    }
+  }
+}

@@ -1,0 +1,166 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Shared hardened primitives
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidCharacter(c) {
+      return c is string && c in ['arafat', 'rafi'];
+    }
+
+    function isValidVehicle(v) {
+      return v is string && v in [
+        'sedan', 'cng', 'bus', 'rickshaw', 'motorbike', 'police', 'ambulance', 'truck', 'taxi'
+      ];
+    }
+
+    function isValidWeather(w) {
+      return w is string && w in [
+        'sunny', 'cloudy', 'light_rain', 'heavy_rain', 'thunderstorm', 'fog'
+      ];
+    }
+
+    function isValidBoundedStringList(arr, maxSize) {
+      return arr is list
+        && arr.size() <= maxSize
+        && (arr.size() == 0 || (arr[0] is string && arr[0].size() > 0 && arr[0].size() <= 64));
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.uid is string
+        && data.uid == request.auth.uid
+        && data.uid == userId
+        && data.uid.size() <= 128
+        && data.uid.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.displayName is string
+        && data.displayName.size() > 0
+        && data.displayName.size() <= 80
+        && data.email is string
+        && data.email.size() > 0
+        && data.email.size() <= 120
+        && isValidCharacter(data.selectedCharacter)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidGameSave(data, userId) {
+      return data.ownerId is string
+        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
+        && data.ownerId.size() <= 128
+        && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.version is int && data.version == 1
+        && isValidCharacter(data.selectedCharacter)
+        && isValidVehicle(data.selectedVehicle)
+        && data.posX is number && data.posX >= -500 && data.posX <= 500
+        && data.posY is number && data.posY >= 0 && data.posY <= 30
+        && data.posZ is number && data.posZ >= -600 && data.posZ <= 600
+        && data.rotationY is number && data.rotationY >= -40 && data.rotationY <= 40
+        && data.health is int && data.health >= 1 && data.health <= 100
+        && data.stamina is int && data.stamina >= 0 && data.stamina <= 100
+        && data.money is int && data.money >= 0 && data.money <= 99999999
+        && data.activeMissionIndex is int && data.activeMissionIndex >= 0 && data.activeMissionIndex <= 10
+        && isValidBoundedStringList(data.completedMissions, 20)
+        && isValidBoundedStringList(data.visitedDistricts, 32)
+        && data.gameTimeHours is number && data.gameTimeHours >= 0 && data.gameTimeHours <= 24
+        && isValidWeather(data.weather)
+        && data.cinematicCompleted is bool
+        && data.updatedAt is timestamp;
+    }
+
+    // Owner-only user profile (PII email strictly isolated to owner)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isValidId(userId)
+        && isVerified()
+        && isOwner(userId)
+        && incoming().keys().hasAll(['uid', 'displayName', 'email', 'selectedCharacter', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['uid', 'displayName', 'email', 'selectedCharacter', 'createdAt', 'updatedAt'])
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(userId)
+        && isVerified()
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'selectedCharacter', 'updatedAt']);
+
+      allow delete: if isValidId(userId) && isVerified() && isOwner(userId);
+
+      // Owner-only cloud game saves with Master Gate parent verification
+      match /saves/{saveId} {
+        allow get: if isValidId(userId) && isValidId(saveId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isValidId(userId)
+          && isValidId(saveId)
+          && isVerified()
+          && isOwner(userId)
+          && incoming().keys().hasAll([
+            'ownerId', 'version', 'selectedCharacter', 'selectedVehicle',
+            'posX', 'posY', 'posZ', 'rotationY', 'health', 'stamina', 'money',
+            'activeMissionIndex', 'completedMissions', 'visitedDistricts',
+            'gameTimeHours', 'weather', 'cinematicCompleted', 'updatedAt'
+          ])
+          && incoming().keys().hasOnly([
+            'ownerId', 'version', 'selectedCharacter', 'selectedVehicle',
+            'posX', 'posY', 'posZ', 'rotationY', 'health', 'stamina', 'money',
+            'activeMissionIndex', 'completedMissions', 'visitedDistricts',
+            'gameTimeHours', 'weather', 'cinematicCompleted', 'updatedAt'
+          ])
+          && isValidGameSave(incoming(), userId)
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow update: if isValidId(userId)
+          && isValidId(saveId)
+          && isVerified()
+          && isOwner(userId)
+          && isValidGameSave(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().version == existing().version
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'selectedCharacter', 'selectedVehicle', 'posX', 'posY', 'posZ', 'rotationY',
+            'health', 'stamina', 'money', 'activeMissionIndex', 'completedMissions',
+            'visitedDistricts', 'gameTimeHours', 'weather', 'cinematicCompleted', 'updatedAt'
+          ]);
+
+        allow delete: if isValidId(userId) && isValidId(saveId) && isVerified() && isOwner(userId);
+      }
+    }
+  }
+}

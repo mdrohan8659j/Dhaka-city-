@@ -1,0 +1,6 @@
+{
+  "name": "REAL DHAKA CITY",
+  "description": "A cinematic 3D open-world Dhaka City life simulation, driving, and action-family story game with two playable protagonists, dynamic weather, real-time 3D intro cinematic, offline auto-save, and Google cloud sync.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
