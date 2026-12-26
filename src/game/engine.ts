@@ -258,8 +258,12 @@ export class DhakaGameEngine {
     this.scene.add(this.sunLight);
     this.scene.add(this.sunLight.target);
 
-    // Build procedural PBR texture atlas & full Dhaka City
-    this.textures = createDhakaTextures(this.renderer.capabilities.getMaxAnisotropy());
+    // Build procedural PBR texture atlas & full Dhaka City (cap anisotropy on mobile to save GPU bandwidth)
+    const isAndroidMobile = /Android/i.test(navigator.userAgent || '');
+    const maxAniso = isAndroidMobile
+      ? Math.min(this.renderer.capabilities.getMaxAnisotropy(), 4)
+      : this.renderer.capabilities.getMaxAnisotropy();
+    this.textures = createDhakaTextures(maxAniso);
     this.city = buildDhakaCity(this.textures);
     this.scene.add(this.city.root);
 
@@ -702,22 +706,29 @@ export class DhakaGameEngine {
     if (this.isSoftwareGl) {
       this.renderer.setPixelRatio(1);
       this.renderer.shadowMap.enabled = false;
+      this.camera.far = 650;
+      this.camera.updateProjectionMatrix();
       return;
     }
     const dpr = window.devicePixelRatio || 1;
     if (preset === 'low') {
       this.renderer.setPixelRatio(1);
       this.renderer.shadowMap.enabled = false;
+      this.camera.far = 650;
     } else if (preset === 'medium') {
-      this.renderer.setPixelRatio(Math.min(dpr, 1.25));
+      this.renderer.setPixelRatio(Math.min(dpr, 1.15));
       this.renderer.shadowMap.enabled = true;
+      this.camera.far = 850;
     } else if (preset === 'high') {
       this.renderer.setPixelRatio(Math.min(dpr, 1.65));
       this.renderer.shadowMap.enabled = true;
+      this.camera.far = 1100;
     } else {
       this.renderer.setPixelRatio(Math.min(dpr, 2));
       this.renderer.shadowMap.enabled = true;
+      this.camera.far = 1250;
     }
+    this.camera.updateProjectionMatrix();
   }
 
   public setTimeOfDay(hours: number): void {

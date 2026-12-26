@@ -230,9 +230,11 @@ export function clearLocalSave(): void {
 export function recommendGraphicsPreset(): GraphicsPreset {
   if (typeof navigator === 'undefined') return 'high';
   const nav = navigator as Navigator & { deviceMemory?: number };
-  const mem = nav.deviceMemory ?? 8;
+  const isAndroid = /Android/i.test(nav.userAgent || '');
+  const mem = nav.deviceMemory ?? (isAndroid ? 4 : 8);
   const cores = nav.hardwareConcurrency ?? 8;
-  if (mem <= 4 || cores <= 4) return 'medium';
+  if (mem <= 3) return 'low';
+  if (mem <= 4 || cores <= 4 || isAndroid) return 'medium';
   if (mem >= 8 && cores >= 8) return 'high';
   return 'medium';
 }

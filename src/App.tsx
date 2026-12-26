@@ -194,7 +194,17 @@ function GameShell() {
           authBusy={authBusy}
           authError={authError}
           onSetPanel={handleSetPanel}
-          onStart={() => engineRef.current?.handleStartPress(false)}
+          onStart={() => {
+            try {
+              const orientation = screen.orientation as ScreenOrientation & {
+                lock?: (type: string) => Promise<void>;
+              };
+              orientation?.lock?.('landscape')?.catch(() => {});
+            } catch {
+              // Handled natively on Android via AndroidManifest sensorLandscape
+            }
+            engineRef.current?.handleStartPress(false);
+          }}
           onNewGame={handleNewGame}
           onReplayIntro={() => engineRef.current?.replayCinematic()}
           onSelectCharacter={(c) => {

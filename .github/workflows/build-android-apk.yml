@@ -1,0 +1,163 @@
+name: Build REAL DHAKA CITY Android APK
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-debug-apk:
+    name: Build Installable Debug APK (API 35 / Landscape)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Setup Java 21 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Setup Android SDK (API 35 / Android 15)
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android 15 platform and build-tools
+        run: |
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Install web dependencies
+        run: npm install --legacy-peer-deps --no-audit --no-fund
+
+      - name: Typecheck & build 3D game web bundle
+        run: |
+          npm run lint
+          npm run build
+          test -f dist/index.html
+
+      - name: Install Capacitor 7 Android toolchain
+        run: |
+          npm install --legacy-peer-deps --no-audit --no-fund \
+            @capacitor/core@^7 \
+            @capacitor/cli@^7 \
+            @capacitor/android@^7
+
+      - name: Generate Capacitor Android project and apply REAL DHAKA CITY overlay
+        run: |
+          set -euo pipefail
+          rm -rf /tmp/rdc-android-overlay
+          mkdir -p /tmp/rdc-android-overlay
+
+          # Backup custom project files before regenerating fresh Gradle wrapper & Capacitor bridge
+          cp -r android/app/src/main/AndroidManifest.xml /tmp/rdc-android-overlay/
+          cp -r android/app/src/main/java /tmp/rdc-android-overlay/
+          cp -r android/app/src/main/res/values /tmp/rdc-android-overlay/
+          cp -r android/app/src/main/res/xml /tmp/rdc-android-overlay/
+          cp -r android/app/src/main/res/drawable /tmp/rdc-android-overlay/
+          cp -r android/app/src/main/res/mipmap-anydpi-v26 /tmp/rdc-android-overlay/
+          cp -r android/app/proguard-rules.pro /tmp/rdc-android-overlay/
+
+          # Generate exact matching Capacitor 7 Android project & gradlew wrapper
+          rm -rf android
+          npx cap add android
+
+          # Restore REAL DHAKA CITY Android 15 + Landscape + 4GB RAM overlay
+          cp -f /tmp/rdc-android-overlay/AndroidManifest.xml android/app/src/main/AndroidManifest.xml
+          rm -rf android/app/src/main/java
+          cp -r /tmp/rdc-android-overlay/java android/app/src/main/java
+          cp -f /tmp/rdc-android-overlay/values/*.xml android/app/src/main/res/values/
+          mkdir -p android/app/src/main/res/xml android/app/src/main/res/drawable android/app/src/main/res/mipmap-anydpi-v26
+          cp -f /tmp/rdc-android-overlay/xml/*.xml android/app/src/main/res/xml/
+          cp -f /tmp/rdc-android-overlay/drawable/*.xml android/app/src/main/res/drawable/
+          cp -f /tmp/rdc-android-overlay/mipmap-anydpi-v26/*.xml android/app/src/main/res/mipmap-anydpi-v26/
+          cp -f /tmp/rdc-android-overlay/proguard-rules.pro android/app/proguard-rules.pro
+
+          # Enforce Android 15 (API 35) & minSdk 24 in android/variables.gradle
+          sed -i 's/minSdkVersion = [0-9]\+/minSdkVersion = 24/' android/variables.gradle
+          sed -i 's/compileSdkVersion = [0-9]\+/compileSdkVersion = 35/' android/variables.gradle
+          sed -i 's/targetSdkVersion = [0-9]\+/targetSdkVersion = 35/' android/variables.gradle
+          cat android/variables.gradle
+
+          # Ensure exact package name & version in android/app/build.gradle
+          sed -i 's/applicationId "[^"]*"/applicationId "com.realdhakacity.game"/' android/app/build.gradle
+          sed -i 's/namespace "[^"]*"/namespace "com.realdhakacity.game"/' android/app/build.gradle
+
+          # Sync compiled dist/ 3D game assets into android/app/src/main/assets/public
+          npx cap sync android
+          test -f android/app/src/main/assets/public/index.html
+
+      - name: Compile real signed debug APK with Gradle
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon --stacktrace
+
+      - name: Verify APK integrity, size (>1MB), package name, and target SDK
+        run: |
+          set -euo pipefail
+          APK_PATH="android/app/build/outputs/apk/debug/app-debug.apk"
+          test -f "$APK_PATH"
+
+          APK_SIZE=$(stat -c%s "$APK_PATH")
+          echo "Generated APK size: ${APK_SIZE} bytes"
+          if [ "$APK_SIZE" -le 1048576 ]; then
+            echo "ERROR: APK is smaller than 1 MB (${APK_SIZE} bytes)!"
+            exit 1
+          fi
+
+          # Verify APK archive integrity
+          unzip -t "$APK_PATH" > /dev/null
+
+          # Verify Android manifest metadata with aapt2
+          AAPT2="${ANDROID_HOME}/build-tools/35.0.0/aapt2"
+          if [ -x "$AAPT2" ]; then
+            "$AAPT2" dump badging "$APK_PATH" | head -n 20
+            "$AAPT2" dump badging "$APK_PATH" | grep -q "name='com.realdhakacity.game'"
+          fi
+
+          # Stage verified copies in requested output paths
+          mkdir -p .build-outputs APK_DOWNLOAD
+          cp -f "$APK_PATH" .build-outputs/app-debug.apk
+          cp -f "$APK_PATH" APK_DOWNLOAD/app-debug.apk
+          cp -f "$APK_PATH" APK_DOWNLOAD/REAL-DHAKA-CITY-debug.apk
+          ls -lh .build-outputs/ APK_DOWNLOAD/
+
+      - name: Upload APK Artifact (Direct Download in Actions)
+        uses: actions/upload-artifact@v4
+        with:
+          name: REAL-DHAKA-CITY-debug-apk
+          path: |
+            APK_DOWNLOAD/REAL-DHAKA-CITY-debug.apk
+            .build-outputs/app-debug.apk
+          retention-days: 30
+          if-no-files-found: error
+
+      - name: Publish Direct Download GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest-apk
+          name: REAL DHAKA CITY — Android 15 Debug APK (com.realdhakacity.game)
+          body: |
+            ## REAL DHAKA CITY — Installable Android Debug APK
+            - **Package Name:** `com.realdhakacity.game`
+            - **Orientation:** Forced Landscape (`sensorLandscape`)
+            - **Target OS:** Android 15 (API 35), compatible with Android 7.0+ (API 24)
+            - **Optimization:** Hardware-accelerated 3D WebGL2, `largeHeap="true"`, adaptive graphics presets for 4GB RAM Redmi devices.
+
+            Download **`REAL-DHAKA-CITY-debug.apk`** below and install directly on your Android phone (enable *Install unknown apps* if prompted).
+          files: |
+            APK_DOWNLOAD/REAL-DHAKA-CITY-debug.apk
+            .build-outputs/app-debug.apk
+          draft: false
+          prerelease: false

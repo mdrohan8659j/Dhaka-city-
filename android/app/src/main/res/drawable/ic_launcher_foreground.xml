@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Glowing sun circle (Bangladesh motif) -->
+    <path
+        android:fillColor="#F42A41"
+        android:pathData="M54,46m-14,0a14,14 0,1 1,28 0a14,14 0,1 1,-28 0" />
+    <!-- Dhaka Skyline silhouette (Parliament + High-rises + Bridge arch) -->
+    <path
+        android:fillColor="#0D131A"
+        android:pathData="M24,68V48H31V68ZM33,68V42H41V68ZM43,68V52H65V68ZM47,52L54,45L61,52ZM67,68V39H75V68ZM77,68V50H84V68Z" />
+    <!-- Golden Hatirjheel road arch -->
+    <path
+        android:fillColor="#F59E0B"
+        android:pathData="M22,69Q54,58 86,69L86,73Q54,62 22,73Z" />
+    <!-- Golden RDC monogram bar -->
+    <path
+        android:fillColor="#F59E0B"
+        android:pathData="M34,76H74V79H34Z" />
+</vector>
